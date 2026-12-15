@@ -72,7 +72,7 @@ public class AchievementPointsMod implements ModInitializer {
 			return;
 		}
 
-		int points = switch (display.get().getType()) {
+		int points = switch (display.get().type()) {
 			case TASK -> 1;
 			case GOAL -> 5;
 			case CHALLENGE -> 10;
