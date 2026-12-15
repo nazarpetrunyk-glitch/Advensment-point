@@ -13,7 +13,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
-import net.minecraft.world.scores.ScoreAccess;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 
@@ -30,11 +29,17 @@ public class AchievementPointsMod implements ModInitializer {
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(s -> server = null);
 
-		// Show "0" for players who have no points yet.
+		// On join, count ALL advancements the player has already completed.
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, s) -> {
+			ServerPlayer player = handler.getPlayer();
 			Objective objective = getOrCreateObjective(s);
-			ScoreAccess score = s.getScoreboard().getOrCreatePlayerScore(handler.getPlayer(), objective);
-			score.set(score.get());
+			int total = 0;
+			for (AdvancementHolder holder : s.getAdvancements().getAllAdvancements()) {
+				if (player.getAdvancements().getOrStartProgress(holder).isDone()) {
+					total += pointsFor(holder);
+				}
+			}
+			s.getScoreboard().getOrCreatePlayerScore(player, objective).set(total);
 		});
 	}
 
@@ -50,9 +55,25 @@ public class AchievementPointsMod implements ModInitializer {
 					true,
 					null);
 		}
-		// LIST slot = the Tab menu, number is shown between the nickname and the ping bar
 		scoreboard.setDisplayObjective(DisplaySlot.LIST, objective);
 		return objective;
+	}
+
+	private static int pointsFor(AdvancementHolder holder) {
+		Advancement advancement = holder.value();
+		// Root tabs are given automatically - they don't count.
+		if (advancement.parent().isEmpty()) {
+			return 0;
+		}
+		Optional<DisplayInfo> display = advancement.display();
+		if (display.isEmpty()) {
+			return 0;
+		}
+		return switch (display.get().type()) {
+			case TASK -> 1;
+			case GOAL -> 5;
+			case CHALLENGE -> 10;
+		};
 	}
 
 	/** Called by the mixin when a player has just fully completed an advancement. */
@@ -60,25 +81,10 @@ public class AchievementPointsMod implements ModInitializer {
 		if (server == null) {
 			return;
 		}
-		Advancement advancement = holder.value();
-
-		// Root tabs (Minecraft, Nether, ...) are given automatically - skip them.
-		if (advancement.parent().isEmpty()) {
-			return;
+		int points = pointsFor(holder);
+		if (points > 0) {
+			Objective objective = getOrCreateObjective(server);
+			server.getScoreboard().getOrCreatePlayerScore(player, objective).add(points);
 		}
-		// Hidden/recipe advancements have no display - skip them.
-		Optional<DisplayInfo> display = advancement.display();
-		if (display.isEmpty()) {
-			return;
-		}
-
-		int points = switch (display.get().type()) {
-			case TASK -> 1;
-			case GOAL -> 5;
-			case CHALLENGE -> 10;
-		};
-
-		Objective objective = getOrCreateObjective(server);
-		server.getScoreboard().getOrCreatePlayerScore(player, objective).add(points);
 	}
 }
