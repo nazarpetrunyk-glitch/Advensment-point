@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "achievement_points",
+  "version": "${version}",
+  "name": "Achievement Points",
+  "description": "Gives points for advancements (1 task, 5 goal, 10 challenge) and shows them in the Tab list between the nickname and the ping.",
+  "authors": [],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.achievementpoints.AchievementPointsMod"]
+  },
+  "mixins": ["achievement_points.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.19.5",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
